@@ -5,8 +5,21 @@ PDF/TXTをウィンドウに直接ドラッグ&ドロップしてEPUBに変換
 """
 
 import sys
+import os
 import threading
 from pathlib import Path
+
+# .appバンドル内でのQt platformプラグインパスを自動設定
+def _setup_qt_plugin_path():
+    exe = Path(sys.executable)
+    # PyInstallerバンドルの場合
+    if getattr(sys, "frozen", False):
+        bundle = Path(sys.executable).parent.parent / "Resources"
+        plugin_path = bundle / "PyQt6" / "Qt6" / "plugins" / "platforms"
+        if plugin_path.exists():
+            os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = str(plugin_path)
+
+_setup_qt_plugin_path()
 
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPalette, QDragEnterEvent, QDropEvent
