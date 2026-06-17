@@ -1,0 +1,41 @@
+name: PDF to EPUB
+
+on:
+  push:
+    paths:
+      - "input/**"  # input/ フォルダにファイルを追加したら自動変換
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install PyMuPDF ebooklib beautifulsoup4 lxml
+
+      - name: Convert all PDFs and TXTs
+        run: |
+          mkdir -p output
+          for f in input/*.pdf input/*.txt input/*.md; do
+            [ -f "$f" ] || continue
+            python convert.py "$f" --output "output/$(basename "${f%.*}").epub"
+          done
+
+      - name: Upload EPUBs as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: epub-books
+          path: output/*.epub
+
+      - name: Create Release with EPUBs
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "auto-${{ github.run_number }}"
+          files: output/*.epub
