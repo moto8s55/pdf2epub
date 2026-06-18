@@ -91,7 +91,10 @@ def build_epub(
     print(f"✓ 保存しました: {output_path}")
 
 
-def _split_into_chapters(blocks: list[Block]) -> list[tuple[str, list[Block]]]:
+def _split_into_chapters(
+    blocks: list[Block],
+    max_blocks_per_chap: int = 120,
+) -> list[tuple[str, list[Block]]]:
     chapters: list[tuple[str, list[Block]]] = []
     current_title = "はじめに"
     current: list[Block] = []
@@ -103,6 +106,11 @@ def _split_into_chapters(blocks: list[Block]) -> list[tuple[str, list[Block]]]:
             current = []
         else:
             current.append(b)
+            # h1がない長いテキストは一定ブロック数で自動分割
+            if len(current) >= max_blocks_per_chap and b.kind == "p":
+                chapters.append((current_title, current))
+                current_title = f"{current_title}（続き）"
+                current = []
 
     if current:
         chapters.append((current_title, current))

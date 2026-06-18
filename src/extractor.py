@@ -55,17 +55,24 @@ def extract_txt(txt_path: str) -> list[Block]:
     raw = Path(txt_path).read_bytes()
     encoding = _detect_encoding(raw)
     text = raw.decode(encoding, errors="replace")
-    # Windows改行コード統一
     text = text.replace("\r\n", "\n").replace("\r", "\n")
+
     blocks: list[Block] = []
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped:
+            # 空行は段落区切りとしてフラッシュ用マーカー
+            blocks.append(Block(kind="__break__"))
             continue
-        # 青空文庫のルビ記法をHTMLに変換
+        # 青空文庫の制御注記 ［＃…］ を除去
+        stripped = re.sub(r"［＃[^］]*］", "", stripped).strip()
+        if not stripped:
+            continue
+        # ルビ記法をHTMLに変換
         stripped = _convert_ruby(stripped)
         kind = _classify_text_line(stripped)
         blocks.append(Block(kind=kind, text=stripped))
+
     return _merge_paragraphs(blocks)
 
 
@@ -133,21 +140,41 @@ def _classify_by_size(size: float, text: str) -> str:
 
 
 def _classify_text_line(text: str) -> str:
-    """Markdown風記法や行長で見出しを判定"""
+    """Markdown風記法・青空文庫記法・行長で見出しを判定"""
+    # Markdown記法
     if text.startswith("# "):
         return "h1"
     if text.startswith("## "):
         return "h2"
     if text.startswith("### "):
         return "h3"
-    # 短くて句読点がない行は見出し候補
-    if len(text) <= 30 and not re.search(r"[。、.,]", text):
+
+    # 青空文庫の章見出しパターン → h1（チャプター分割の区切り）
+    if re.search(
+        r"^(第[一二三四五六七八九十百千\d]+[章編部篇節幕回巻]"
+        r"|第[一二三四五六七八九十百千\d]+回"
+        r"|[一二三四五六七八九十]+[、．\s]"
+        r"|Chapter\s*\d+|CHAPTER\s*\d+)",
+        text,
+    ):
+        return "h1"
+
+    # 青空文庫の注釈・制御行は段落として扱う（見出しにしない）
+    if text.startswith("［＃") or text.startswith("《") or text.startswith("｜"):
+        return "p"
+
+    # 短くて句読点がない行は小見出し候補（ただし記号のみの行は除外）
+    if (len(text) <= 30
+            and not re.search(r"[。、.,：…]", text)
+            and re.search(r"[^\x00-\x7F]", text)   # 日本語を含む
+            and not re.match(r"^[＊※◆◇■□▲△●○\-─━=]+$", text)):  # 区切り線除外
         return "h2"
+
     return "p"
 
 
 def _merge_paragraphs(blocks: list[Block]) -> list[Block]:
-    """連続するpブロックを結合して段落にまとめる"""
+    """空行で区切られた段落単位にまとめる"""
     merged: list[Block] = []
     buf: list[str] = []
 
@@ -157,8 +184,10 @@ def _merge_paragraphs(blocks: list[Block]) -> list[Block]:
             buf.clear()
 
     for b in blocks:
-        if b.kind == "p":
-            # 日本語は空白なしで結合、英語はスペースで結合
+        if b.kind == "__break__":
+            flush()
+        elif b.kind == "p":
+            # 同じ段落内の行を結合（日本語は空白なし）
             sep = "" if re.search(r"[^\x00-\x7F]", b.text) else " "
             buf.append((sep if buf else "") + b.text)
         else:
@@ -166,4 +195,5 @@ def _merge_paragraphs(blocks: list[Block]) -> list[Block]:
             merged.append(b)
 
     flush()
-    return merged
+    # __break__ ブロックを除去
+    return [b for b in merged if b.kind != "__break__"]
