@@ -154,4 +154,17 @@ def _add_image(
 
 
 def _esc(text: str) -> str:
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    """テキストをHTMLエスケープする。rubyタグは保護する。"""
+    import re
+    # rubyタグ部分を一時プレースホルダーに退避
+    ruby_tags = []
+    def save_ruby(m):
+        ruby_tags.append(m.group(0))
+        return f"\x00RUBY{len(ruby_tags)-1}\x00"
+    protected = re.sub(r"<ruby>.*?</ruby>", save_ruby, text, flags=re.DOTALL)
+    # 通常のエスケープ
+    escaped = protected.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    # rubyタグを復元
+    for i, tag in enumerate(ruby_tags):
+        escaped = escaped.replace(f"\x00RUBY{i}\x00", tag)
+    return escaped

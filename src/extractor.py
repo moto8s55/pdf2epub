@@ -52,15 +52,74 @@ def extract_pdf(pdf_path: str) -> list[Block]:
 
 
 def extract_txt(txt_path: str) -> list[Block]:
-    text = Path(txt_path).read_text(encoding="utf-8", errors="replace")
+    raw = Path(txt_path).read_bytes()
+    encoding = _detect_encoding(raw)
+    text = raw.decode(encoding, errors="replace")
+    # Windows改行コード統一
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     blocks: list[Block] = []
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped:
             continue
+        # 青空文庫のルビ記法をHTMLに変換
+        stripped = _convert_ruby(stripped)
         kind = _classify_text_line(stripped)
         blocks.append(Block(kind=kind, text=stripped))
     return _merge_paragraphs(blocks)
+
+
+def _detect_encoding(raw: bytes) -> str:
+    """バイト列からエンコーディングを自動検出"""
+    # BOMチェック
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return "utf-8-sig"
+    if raw.startswith(b"\xff\xfe"):
+        return "utf-16-le"
+    if raw.startswith(b"\xfe\xff"):
+        return "utf-16-be"
+    # chardetで検出
+    try:
+        import chardet
+        result = chardet.detect(raw[:8192])
+        enc = result.get("encoding") or "utf-8"
+        # Shift-JIS系の統一
+        if enc.lower() in ("shift_jis", "shift-jis", "sjis", "shift_jis_2004"):
+            return "cp932"
+        return enc
+    except ImportError:
+        pass
+    # フォールバック: UTF-8 → CP932の順で試す
+    for enc in ("utf-8", "cp932", "euc-jp", "iso-2022-jp"):
+        try:
+            raw.decode(enc)
+            return enc
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return "utf-8"
+
+
+def _convert_ruby(text: str) -> str:
+    """青空文庫ルビ記法をHTMLのrubyタグに変換
+
+    対応形式:
+      漢字《かんじ》         → <ruby>漢字<rt>かんじ</rt></ruby>
+      ｜熟語《じゅくご》     → <ruby>熟語<rt>じゅくご</rt></ruby>
+    """
+    import re as _re
+    # ｜base《ruby》 形式
+    text = _re.sub(
+        r"｜([^《]+)《([^》]+)》",
+        lambda m: f"<ruby>{m.group(1)}<rt>{m.group(2)}</rt></ruby>",
+        text,
+    )
+    # base《ruby》 形式（｜なし・漢字直前）
+    text = _re.sub(
+        r"([一-鿿㐀-䶿々〆〇ヶ]+)《([^》]+)》",
+        lambda m: f"<ruby>{m.group(1)}<rt>{m.group(2)}</rt></ruby>",
+        text,
+    )
+    return text
 
 
 def _classify_by_size(size: float, text: str) -> str:
