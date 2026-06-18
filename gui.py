@@ -49,12 +49,13 @@ class ConvertWorker(QThread):
     finished = pyqtSignal(str)
     error    = pyqtSignal(str)
 
-    def __init__(self, input_path, title, author, cover_path):
+    def __init__(self, input_path, title, author, cover_path, vertical=False):
         super().__init__()
         self.input_path = input_path
         self.title      = title
         self.author     = author
         self.cover_path = cover_path
+        self.vertical   = vertical
 
     def run(self):
         try:
@@ -64,7 +65,8 @@ class ConvertWorker(QThread):
 
             out_dir = p.parent / "output"
             out_dir.mkdir(exist_ok=True)
-            out_path = str(out_dir / (p.stem + ".epub"))
+            suffix = "_縦書き" if self.vertical else ""
+            out_path = str(out_dir / (p.stem + suffix + ".epub"))
 
             build_epub(
                 blocks=blocks,
@@ -72,6 +74,7 @@ class ConvertWorker(QThread):
                 author=self.author or "Unknown",
                 output_path=out_path,
                 cover_image=self.cover_path or None,
+                vertical=self.vertical,
             )
             self.finished.emit(out_path)
         except Exception as e:
@@ -163,7 +166,7 @@ class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("pdf2epub")
-        self.setFixedSize(500, 580)
+        self.setFixedSize(500, 620)
         self._input_path = ""
         self._cover_path = ""
         self._worker = None
@@ -235,6 +238,24 @@ class MainWindow(QWidget):
         cov_btn.clicked.connect(self._pick_cover)
         cov_row.addWidget(cov_btn)
         inner.addLayout(cov_row)
+
+        # 縦書きオプション
+        from PyQt6.QtWidgets import QCheckBox
+        self.vertical_chk = QCheckBox("縦書きで出力する（日本語小説向け）")
+        self.vertical_chk.setStyleSheet(f"""
+            QCheckBox {{
+                color: {SUBTEXT}; font-size: 12px;
+            }}
+            QCheckBox::indicator {{
+                width: 18px; height: 18px;
+                border: 2px solid {DROP_BD}; border-radius: 4px;
+                background: {SURFACE};
+            }}
+            QCheckBox::indicator:checked {{
+                background: {ACCENT}; border-color: {ACCENT};
+            }}
+        """)
+        inner.addWidget(self.vertical_chk)
 
         # 変換ボタン
         self.convert_btn = QPushButton("変換する")
@@ -336,6 +357,7 @@ class MainWindow(QWidget):
             self.title_edit.text(),
             self.author_edit.text(),
             self._cover_path,
+            vertical=self.vertical_chk.isChecked(),
         )
         self._worker.finished.connect(self._on_success)
         self._worker.error.connect(self._on_error)

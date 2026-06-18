@@ -22,6 +22,7 @@ def main():
     parser.add_argument("--author", default="Unknown", help="著者名")
     parser.add_argument("--output", default="", help="出力EPUBパス（省略時は自動命名）")
     parser.add_argument("--cover", default="", help="カバー画像パス（省略可）")
+    parser.add_argument("--vertical", action="store_true", help="縦書きEPUBとして出力")
     args = parser.parse_args()
 
     input_path = Path(args.input)
@@ -45,12 +46,14 @@ def main():
         sys.exit(1)
 
     print(f"  抽出ブロック数: {len(blocks)}")
+    print(f"  書字方向: {'縦書き' if args.vertical else '横書き'}")
     build_epub(
         blocks=blocks,
         title=title,
         author=args.author,
         output_path=output_path,
         cover_image=args.cover or None,
+        vertical=args.vertical,
     )
 
 
