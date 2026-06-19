@@ -25,8 +25,8 @@ figure img { max-width: 100%; height: auto; }
 STYLE_VERTICAL = """\
 @charset "UTF-8";
 
-html {
-  /* 縦書き・右から左へページ送り */
+html, body {
+  -webkit-writing-mode: vertical-rl;
   -epub-writing-mode: vertical-rl;
   writing-mode: vertical-rl;
 }
@@ -46,8 +46,8 @@ h1 {
 h2 { font-size: 1.3em; margin: 0 1em 0 0.3em; }
 h3 { font-size: 1.1em; margin: 0 0.8em 0 0.2em; }
 p  { text-indent: 1em; margin: 0 0.4em; }
-/* 数字・英字を縦中横（たてちゅうよこ）に */
 .tcy {
+  -webkit-text-combine: horizontal;
   -epub-text-combine: horizontal;
   text-combine-upright: all;
 }
