@@ -166,7 +166,7 @@ class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("pdf2epub")
-        self.setFixedSize(500, 620)
+        self.setFixedSize(500, 660)
         self._input_path = ""
         self._cover_path = ""
         self._worker = None
@@ -239,20 +239,22 @@ class MainWindow(QWidget):
         cov_row.addWidget(cov_btn)
         inner.addLayout(cov_row)
 
-        # 縦書きオプション
+        # 縦書きオプション（変換ボタンの直上）
         from PyQt6.QtWidgets import QCheckBox
-        self.vertical_chk = QCheckBox("縦書きで出力する（日本語小説向け）")
+        self.vertical_chk = QCheckBox("  縦書きで出力する（日本語小説向け）")
         self.vertical_chk.setStyleSheet(f"""
             QCheckBox {{
-                color: {SUBTEXT}; font-size: 12px;
+                color: {TEXT}; font-size: 13px;
+                padding: 6px 0;
             }}
             QCheckBox::indicator {{
-                width: 18px; height: 18px;
-                border: 2px solid {DROP_BD}; border-radius: 4px;
+                width: 20px; height: 20px;
+                border: 2px solid {ACCENT}; border-radius: 4px;
                 background: {SURFACE};
             }}
             QCheckBox::indicator:checked {{
                 background: {ACCENT}; border-color: {ACCENT};
+                image: url(none);
             }}
         """)
         inner.addWidget(self.vertical_chk)
